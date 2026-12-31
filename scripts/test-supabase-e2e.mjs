@@ -67,6 +67,14 @@ if (key.startsWith('sb_secret_')) {
   process.exit(1);
 }
 
+if (
+  key.toLowerCase().includes('your_publishable_key') ||
+  key.toLowerCase().includes('your-publishable-key')
+) {
+  report(1, 'FAIL', 'VITE_SUPABASE_PUBLISHABLE_KEY is still a placeholder string. Replace YOUR_PUBLISHABLE_KEY_HERE in .env.local with your real Supabase publishable key.');
+  process.exit(1);
+}
+
 const anonClient = makeClient();
 const userAClient = makeClient();
 const userBClient = makeClient();

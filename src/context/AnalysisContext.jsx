@@ -1,110 +1,66 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { useAuth } from './AuthContext';
-import {
-  fetchUserSessions,
-  saveAnalysisSessionToSupabase,
-  deleteAnalysisSessionFromSupabase,
-  fetchUserActivityLogs,
-  subscribeToUserRealtime,
-  unsubscribeFromRealtime,
-} from '../services/sessionService';
 
 const AnalysisContext = createContext(null);
+const LOCAL_STORAGE_KEY = 'facesense_saved_sessions_v1';
+
+function readStoredSessions() {
+  try {
+    const raw = window.localStorage.getItem(LOCAL_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeStoredSessions(list) {
+  try {
+    window.localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(list));
+  } catch {
+    // Gracefully ignore storage quota limits
+  }
+}
+
+function formatDuration(seconds = 0) {
+  const safe = Math.max(0, Math.round(seconds));
+  const mins = String(Math.floor(safe / 60)).padStart(2, '0');
+  const secs = String(safe % 60).padStart(2, '0');
+  return `${mins}:${secs}`;
+}
 
 /**
- * Real Supabase-backed AnalysisContext.
- * - Never fabricates sessions or falls back to fake sample arrays.
- * - Subscribes to Supabase Realtime strictly for the authenticated user.
+ * Instant-access AnalysisContext — NO login required.
+ * Stores ONLY numerical measurements & descriptive recommendations locally
+ * in the user's browser (raw face photos and data URLs are NEVER persisted).
  */
 export function AnalysisProvider({ children }) {
-  const { user, isSupabaseConfigured } = useAuth();
-
   const [savedSessions, setSavedSessions] = useState([]);
   const [activityLogs, setActivityLogs] = useState([]);
-  const [sessionsLoading, setSessionsLoading] = useState(false);
-  const [sessionsError, setSessionsError] = useState('');
-  const [realtimeActive, setRealtimeActive] = useState(false);
+  const [sessionsLoading] = useState(false);
+  const [sessionsError] = useState('');
+  const [realtimeActive] = useState(false);
 
-  // Latest real MediaPipe snapshot shared across Geometry & Expressions pages
   const [latestLiveMetrics, setLatestLiveMetrics] = useState(null);
-
-  // Temporary in-memory frame passed from Live Analysis -> Heatmap Analysis (never persisted!)
   const [capturedHeatmapFrame, setCapturedHeatmapFrame] = useState(null);
 
-  const loadSessions = useCallback(async () => {
-    setSessionsError('');
-    if (!isSupabaseConfigured || !user?.id) {
-      setSavedSessions([]);
-      setActivityLogs([]);
-      setSessionsLoading(false);
-      return;
-    }
-
-    setSessionsLoading(true);
-    const [{ data, error }, { data: logs, error: logsErr }] = await Promise.all([
-      fetchUserSessions(user.id),
-      fetchUserActivityLogs(user.id, 10),
-    ]);
-    setSessionsLoading(false);
-
-    if (error) {
-      setSessionsError(error.message || 'Could not load sessions from Supabase.');
-      return;
-    }
-    if (logsErr) {
-      setSessionsError(logsErr.message || 'Could not load activity logs from Supabase.');
-    }
-    setSavedSessions(data || []);
-    setActivityLogs(logs || []);
-  }, [isSupabaseConfigured, user?.id]);
+  const loadSessions = useCallback(() => {
+    const list = readStoredSessions();
+    setSavedSessions(list);
+    setActivityLogs(
+      list.slice(0, 8).map((s) => ({
+        id: `log-${s.id}`,
+        action: `Saved "${s.title}"`,
+        time: s.date,
+        type: 'analysis',
+      }))
+    );
+  }, []);
 
   useEffect(() => {
     loadSessions();
   }, [loadSessions]);
 
-  useEffect(() => {
-    if (!isSupabaseConfigured || !user?.id) {
-      setRealtimeActive(false);
-      return undefined;
-    }
-
-    const channel = subscribeToUserRealtime(user.id, {
-      onSessionsChange: () => {
-        loadSessions();
-      },
-      onResultsChange: () => {
-        loadSessions();
-      },
-      onLogsChange: (payload) => {
-        const log = payload?.new;
-        if (!log) return;
-        setActivityLogs((prev) => {
-          if (prev.some((item) => item.id === log.id)) return prev;
-          return [
-            {
-              id: log.id,
-              action: log.description,
-              time: new Date(log.created_at).toLocaleString(),
-              type: log.activity_type,
-            },
-            ...prev.slice(0, 9),
-          ];
-        });
-      },
-    });
-
-    setRealtimeActive(Boolean(channel));
-
-    return () => {
-      unsubscribeFromRealtime(channel);
-      setRealtimeActive(false);
-    };
-  }, [isSupabaseConfigured, user?.id, loadSessions]);
-
-  /**
-   * Persists ONLY user-authorized numerical metrics & descriptive results
-   * to Supabase (never raw face photographs).
-   */
   const saveSession = useCallback(
     async ({
       title,
@@ -121,64 +77,62 @@ export function AnalysisProvider({ children }) {
       headRotation = null,
       reportPayload = null,
       imageQuality = null,
-      preferencesSnapshot = null,
     }) => {
-      if (!isSupabaseConfigured || !user?.id) {
-        return {
-          data: null,
-          error: 'Sign in with a configured Supabase account to save analysis sessions.',
-        };
-      }
-
-      // Strip transient raw photos / canvas data URLs before persisting
+      // Never persist raw photos or heatmap canvas data URLs
       const cleanReportPayload = reportPayload
         ? { ...reportPayload, transientVisuals: undefined }
         : null;
 
-      const { data, error } = await saveAnalysisSessionToSupabase(user.id, {
+      const id = `FS-${Date.now().toString(36).toUpperCase()}`;
+      const record = {
+        id,
+        dbId: id,
         title: title || 'Facial Analysis Session',
-        sourceType,
+        date: new Date().toLocaleString(),
         startedAt: startedAt || new Date().toISOString(),
         completedAt: completedAt || new Date().toISOString(),
+        createdAt: completedAt || new Date().toISOString(),
+        duration: formatDuration(durationSeconds),
         durationSeconds,
-        faceDetected,
-        facesCount,
-        landmarkCount,
+        source: sourceType === 'image_upload' ? 'Image Upload' : 'Webcam Camera',
+        status: 'completed',
+        isSample: false,
+        storageMode: 'local',
+        faceDetected: Boolean(faceDetected),
+        facesCount: facesCount ?? (faceDetected ? 1 : 0),
+        landmarkCount: landmarkCount ?? 0,
         geometry,
         heatmap,
         expressions,
         headRotation,
         reportPayload: cleanReportPayload,
         imageQuality,
-        preferencesSnapshot,
-      });
+      };
 
-      if (error) {
-        return { data: null, error: error.message || 'Failed to save to Supabase.' };
-      }
+      const next = [record, ...readStoredSessions()];
+      writeStoredSessions(next);
+      setSavedSessions(next);
+      setActivityLogs((prev) => [
+        {
+          id: `log-${id}`,
+          action: `Saved "${record.title}"`,
+          time: 'Just now',
+          type: 'analysis',
+        },
+        ...prev.slice(0, 7),
+      ]);
 
-      setSavedSessions((prev) =>
-        prev.some((s) => s.id === data.id) ? prev : [data, ...prev]
-      );
-      return { data, error: null, storageMode: 'supabase' };
+      return { data: record, error: null, storageMode: 'local' };
     },
-    [isSupabaseConfigured, user?.id]
+    []
   );
 
-  const deleteSession = useCallback(
-    async (session) => {
-      if (!isSupabaseConfigured || !user?.id || !session?.dbId) {
-        return { error: 'Sign in to Supabase to delete saved sessions.' };
-      }
-
-      const { error } = await deleteAnalysisSessionFromSupabase(user.id, session.dbId);
-      if (error) return { error: error.message };
-
-      setSavedSessions((prev) => prev.filter((s) => s.id !== session.id));
-      return { error: null };
-    },
-    [isSupabaseConfigured, user?.id]
-  );
+  const deleteSession = useCallback(async (session) => {
+    const next = readStoredSessions().filter((s) => s.id !== session.id);
+    writeStoredSessions(next);
+    setSavedSessions(next);
+    return { error: null };
+  }, []);
 
   const sendFrameToHeatmap = useCallback((dataUrl, label = 'Captured Webcam Frame') => {
     setCapturedHeatmapFrame({ dataUrl, label, capturedAt: new Date().toLocaleTimeString() });

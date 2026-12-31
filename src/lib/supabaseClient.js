@@ -21,7 +21,9 @@ const hasValidUrl =
 
 const hasValidKey =
   Boolean(supabasePublishableKey) &&
-  !supabasePublishableKey.includes('your-publishable-key');
+  !supabasePublishableKey.toLowerCase().includes('your-publishable-key') &&
+  !supabasePublishableKey.toLowerCase().includes('your_publishable_key') &&
+  !supabasePublishableKey.startsWith('sb_secret_');
 
 export const isSupabaseConfigured = hasValidUrl && hasValidKey;
 

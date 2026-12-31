@@ -29,7 +29,7 @@ export default function SinglePhotoStudioPage() {
 
   const [photoDataUrl, setPhotoDataUrl] = useState(null);
   const [photoLabel, setPhotoLabel] = useState('');
-  const [inputMode, setInputMode] = useState('upload'); // upload | webcam
+  const [inputMode, setInputMode] = useState('webcam'); // webcam | upload
 
   // Optional user preferences (explicitly NOT inferred from the face!)
   const [budget, setBudget] = useState('mid');

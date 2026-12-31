@@ -30,7 +30,7 @@ export default function DashboardOverview() {
   } = useAnalysis();
 
   const displayName =
-    profile?.full_name || user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'User';
+    profile?.full_name || user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'FaceSense User';
 
   const completedCount = savedSessions.filter((s) => s.status === 'completed').length;
   const detectedCount = savedSessions.filter((s) => s.faceDetected).length;
@@ -42,10 +42,10 @@ export default function DashboardOverview() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h2 className="text-2xl font-bold tracking-tight text-[#172033]">
-            Welcome back, {displayName}
+            Welcome to FaceSense, {displayName}
           </h2>
           <p className="mt-1 text-sm text-[#52607A]">
-            {profile?.email || user?.email} · Real-time data loaded directly from Supabase.
+            Camera ready — instant access with no login required.
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -78,10 +78,10 @@ export default function DashboardOverview() {
         <StatCard
           label="Completed Analyses"
           value={sessionsLoading ? '…' : completedCount}
-          subtext="From public.analysis_sessions"
+          subtext="Saved privately in browser"
           icon={Database}
           accent="emerald"
-          badge={{ label: 'Supabase', variant: 'green' }}
+          badge={{ label: 'Ready', variant: 'green' }}
         />
         <StatCard
           label="Faces Detected"
@@ -186,8 +186,8 @@ export default function DashboardOverview() {
         <Card className="lg:col-span-5 flex flex-col">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-base font-semibold text-[#172033]">Recent Activity</h3>
-            <StatusBadge variant={realtimeActive ? 'green' : 'slate'} dot>
-              {realtimeActive ? 'Realtime Live' : 'Offline'}
+            <StatusBadge variant="green" dot>
+              Instant Access
             </StatusBadge>
           </div>
 
@@ -230,7 +230,7 @@ export default function DashboardOverview() {
           <div>
             <h3 className="text-base font-semibold text-[#172033]">Recent Analysis Sessions</h3>
             <p className="text-xs text-[#52607A] mt-0.5">
-              Only records belonging to your authenticated account are returned.
+              Reports stay saved in your browser without needing an account.
             </p>
           </div>
           <Link

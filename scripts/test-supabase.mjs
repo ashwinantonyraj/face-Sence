@@ -54,6 +54,17 @@ if (key.startsWith('sb_secret_')) {
   process.exit(1);
 }
 
+if (
+  key.toLowerCase().includes('your_publishable_key') ||
+  key.toLowerCase().includes('your-publishable-key')
+) {
+  console.error(
+    'FAIL [config]: VITE_SUPABASE_PUBLISHABLE_KEY is still set to a placeholder string.'
+  );
+  console.error('Replace YOUR_PUBLISHABLE_KEY_HERE in .env.local with your real key from Supabase Dashboard.');
+  process.exit(1);
+}
+
 const supabase = createClient(url, key, {
   auth: { persistSession: false, autoRefreshToken: false },
 });

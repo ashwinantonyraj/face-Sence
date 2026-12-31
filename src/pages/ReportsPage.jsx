@@ -16,7 +16,7 @@ export default function ReportsPage() {
           Reports & PDF Exports
         </h2>
         <p className="mt-1 text-sm text-[#52607A]">
-          Your saved personal analysis reports loaded from Supabase PostgreSQL.
+          Your saved personal analysis reports ready to view or export as PDF.
         </p>
       </div>
 
@@ -49,7 +49,7 @@ export default function ReportsPage() {
                     <FileText className="h-5 w-5" />
                   </div>
                   <StatusBadge variant="green" dot>
-                    Supabase
+                    Saved Report
                   </StatusBadge>
                 </div>
                 <div>

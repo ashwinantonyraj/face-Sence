@@ -92,7 +92,7 @@ export default function AnalysisHistoryPage() {
             Analysis History
           </h2>
           <p className="mt-1 text-sm text-[#52607A]">
-            Your private analysis sessions stored in Supabase PostgreSQL (RLS enforced).
+            Your saved analysis reports — stored privately in your browser, no login required.
           </p>
         </div>
 
@@ -364,7 +364,7 @@ export default function AnalysisHistoryPage() {
       <ConfirmDialog
         open={Boolean(pendingDelete)}
         title="Delete analysis session?"
-        message={`This permanently removes "${pendingDelete?.title || ''}" and its associated numerical results from Supabase. This action cannot be undone.`}
+        message={`This permanently removes "${pendingDelete?.title || ''}" and its saved metrics from your browser. This action cannot be undone.`}
         confirmLabel="Delete Session"
         loading={deleting}
         onConfirm={handleConfirmDelete}
