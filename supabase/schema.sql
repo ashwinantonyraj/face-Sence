@@ -1,0 +1,7 @@
+-- FaceSense Database Schema
+--
+-- The official, complete, idempotent migration script has been moved to:
+--   supabase/migrations/001_initial_schema.sql
+--
+-- Please run supabase/migrations/001_initial_schema.sql in the Supabase
+-- Dashboard -> SQL Editor (do NOT run duplicate/older table drafts).
